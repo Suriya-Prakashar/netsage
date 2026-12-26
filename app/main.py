@@ -1,17 +1,15 @@
-from contextlib import asynccontextmanager
-
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import security
-from .db import Base, engine, get_db
+from . import agents, rag, security
+from .db import get_db
+from .limiter import limiter
 from .models import User
 
 
@@ -20,18 +18,11 @@ class Register(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    with engine.begin() as conn:
-        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        Base.metadata.create_all(conn)
-    yield
-
-
-limiter = Limiter(key_func=get_remote_address)
-app = FastAPI(title="NetSage", lifespan=lifespan)
+app = FastAPI(title="NetSage")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.include_router(rag.router)
+app.include_router(agents.router)
 
 
 @app.get("/health")
