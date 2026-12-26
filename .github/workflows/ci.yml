@@ -1,0 +1,33 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: netsage
+          POSTGRES_PASSWORD: netsage
+          POSTGRES_DB: netsage
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U netsage" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://netsage:netsage@localhost:5432/netsage
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-1234
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: alembic upgrade head
+      - run: python -m pytest
+      - run: docker build -t netsage .

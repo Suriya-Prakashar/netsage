@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import agents, rag, security
+from . import agents, monitoring, rag, security
 from .db import get_db
 from .limiter import limiter
 from .models import User
@@ -57,3 +57,5 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(),
 @app.get("/auth/me")
 def me(user: User = Depends(security.current_user)):
     return {"id": user.id, "email": user.email, "role": user.role}
+
+monitoring.setup(app)
